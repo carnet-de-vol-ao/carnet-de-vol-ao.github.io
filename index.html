@@ -472,6 +472,24 @@ html.fx-stealth .card.hud::after{opacity:.3}
 .navstat div{padding:12px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);text-align:center}
 .navstat b{display:block;font-family:"JetBrains Mono",monospace;font-size:26px;color:var(--text);text-shadow:0 0 14px rgba(var(--acc-rgb),.4)}
 .navstat span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;font-weight:700}.navstat small{display:block;color:var(--dim);font-size:11.5px;margin-top:2px}
+
+.memo{grid-column:1/-1;margin-top:14px;border:1px solid var(--line2);border-radius:12px;background:color-mix(in srgb,var(--bg2) 70%,transparent);padding:10px 14px}
+.memo summary{cursor:pointer;font-weight:700;color:var(--cyan);font-size:13px}
+.memo-g{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:10px;font-size:13px}
+.memo-g ul{margin:6px 0 10px;padding-left:18px;color:var(--muted);line-height:1.55}.memo-g b{color:var(--text)}
+@media (max-width:820px){.memo-g{grid-template-columns:1fr}}
+.trapinfo{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-height:26px;font-size:12.5px}
+.tag.g{color:var(--green);border-color:color-mix(in srgb,var(--green) 50%,transparent);background:color-mix(in srgb,var(--green) 12%,transparent)}
+.seg span.b3{font-weight:800}
+.navstat{grid-template-columns:repeat(2,1fr)}
+.brins{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;height:110px;margin-bottom:12px}
+.brins div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;font-size:11px;color:var(--muted);font-weight:700}
+.brins i{display:block;width:60%;border-radius:6px 6px 2px 2px;background:linear-gradient(var(--sky),color-mix(in srgb,var(--sky) 30%,transparent));transition:height 1s}
+.brins .b3 i{background:linear-gradient(var(--green),color-mix(in srgb,var(--green) 30%,transparent));box-shadow:0 0 14px -2px var(--green)}
+.brins b{color:var(--text);font-family:"JetBrains Mono",monospace}
+
+.fgrid .fld.w2{grid-column:span 2}.fld.w2 .seg{flex-wrap:nowrap}
+@media (max-width:820px){.fgrid .fld.w2{grid-column:1/-1}.fld.w2 .seg{flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -805,7 +823,14 @@ const BUILTIN = [
   {key:'typeRavito', label:'TYPE RAVITO',                       type:'select',   builtin:true, show:false},
   {key:'pa',         label:'PORTE AVION',                       type:'select',   builtin:true, show:false},
   {key:'catapultages',label:'Nombre de catapultages',           type:'number',   builtin:true, show:true},
+  {key:'catapulte',  label:'Catapulte utilisée',                type:'segment',  builtin:true, show:false, blank:true, opts:['Cat 1','Cat 2','Cat 3','Cat 4']},
+  {key:'poussee',    label:'Poussée au lancement',              type:'segment',  builtin:true, show:false, blank:true, opts:['MIL','MAX']},
+  {key:'caseRecovery',label:'Procédure de retour',              type:'segment',  builtin:true, show:false, blank:true, opts:['CASE I','CASE II','CASE III']},
   {key:'appontages', label:"Nombre d'appontages",               type:'number',   builtin:true, show:true},
+  {key:'brin',       label:'Brin accroché',                     type:'segment',  builtin:true, show:false, blank:true, opts:['1','2','3','4']},
+  {key:'bolters',    label:'Bolters',                           type:'number',   builtin:true, show:false},
+  {key:'waveoffs',   label:'Wave-offs',                         type:'number',   builtin:true, show:false},
+  {key:'lso',        label:'Note LSO',                          type:'select',   builtin:true, show:false, opts:['_OK_ (parfait)','OK (correct)','(OK) (passable)','— (sans note)','C (cut, dangereux)','WO (wave-off)','B (bolter)']},
   {key:'difficultes',label:'Difficultés particulières',         type:'text',     builtin:true, show:false},
   {key:'resume',     label:'Résumé / Événements',               type:'longtext', builtin:true, show:false},
 ];
@@ -1086,7 +1111,7 @@ function load(){
   try{ const raw=localStorage.getItem(LS_KEY); if(raw){ S=JSON.parse(raw); ensureCols(); return; } }catch(e){}
   S=freshState(); ensureCols();
 }
-function ensureCols(){ if(!S||!S.columns) return; BUILTIN.forEach((b,i)=>{ if(S.columns.some(c=>c.key===b.key)) return; const prev=BUILTIN.slice(0,i).reverse().map(x=>S.columns.findIndex(c=>c.key===x.key)).find(j=>j>=0); S.columns.splice(prev==null?0:prev+1,0,{...b}); }); }
+function ensureCols(){ if(!S||!S.columns) return; S.lists??={}; BUILTIN.forEach((b,i)=>{ if(b.opts&&!(S.lists[b.key]||[]).length) S.lists[b.key]=[...b.opts]; const ex=S.columns.find(c=>c.key===b.key); if(ex){ if(b.blank) ex.blank=true; return; } const prev=BUILTIN.slice(0,i).reverse().map(x=>S.columns.findIndex(c=>c.key===x.key)).find(j=>j>=0); S.columns.splice(prev==null?0:prev+1,0,{...b}); }); }
 let saveTimer;
 function persist(msg){
   S.savedAt=new Date().toISOString();
@@ -1339,7 +1364,14 @@ function renderDash(){
   const gP=group(F,'pa',()=>1), gR=group(F,'typeRavito',()=>1); const pa=F.filter(f=>f.pa).length;
   const cat=F.reduce((s,f)=>s+(+f.catapultages||0),0), app=F.reduce((s,f)=>s+(+f.appontages||0),0);
   const catAll=all.reduce((s,f)=>s+(+f.catapultages||0),0), appAll=all.reduce((s,f)=>s+(+f.appontages||0),0);
-  $('#naval').innerHTML=`<div class="navstat"><div><span>🚀 Catapultages</span><b data-to="${cat}" data-fmt="int">0</b><small>${yv==='all'?'au total':'total : '+catAll}</small></div><div><span>⚓ Appontages</span><b data-to="${app}" data-fmt="int">0</b><small>${yv==='all'?'au total':'total : '+appAll}</small></div></div><div class="rings" style="margin-bottom:14px">${ring(n?pa/n*100:0,'Vols embarqués','var(--sky)')}${ring(n?rav/n*100:0,'Ravitaillés','var(--rose)',rav)}${ring(n?nuit.length/n*100:0,'Nuit','var(--violet)')}</div>`+
+  const bol=F.reduce((s,f)=>s+(+f.bolters||0),0), wof=F.reduce((s,f)=>s+(+f.waveoffs||0),0), pas=app+bol+wof;
+  const br=['1','2','3','4'].map(b=>[b,F.filter(f=>f.brin===b).length]); const brT=br.reduce((s,x)=>s+x[1],0);
+  const cases=['CASE I','CASE II','CASE III'].map(c=>[c,F.filter(f=>f.caseRecovery===c).length]).filter(x=>x[1]);
+  $('#naval').innerHTML=`<div class="navstat"><div><span>🚀 Catapultages</span><b data-to="${cat}" data-fmt="int">0</b><small>${yv==='all'?'au total':'total : '+catAll}</small></div><div><span>⚓ Appontages</span><b data-to="${app}" data-fmt="int">0</b><small>${yv==='all'?'au total':'total : '+appAll}</small></div>
+    <div><span>↩ Bolters</span><b data-to="${bol}" data-fmt="int">0</b><small>wave-offs : ${wof}</small></div><div><span>🎯 Taux de trap</span><b>${pas?Math.round(app/pas*100)+'%':'—'}</b><small>${pas?pas+' passages':'non renseigné'}</small></div></div>
+    ${brT?`<div class="brins">${br.map(([b,n])=>`<div class="${b==='3'?'b3':''}"><i style="height:${Math.max(4,n/Math.max(...br.map(x=>x[1]))*100)}%"></i><b>${n}</b><span>Brin ${b}${b==='3'?' ★':''}</span></div>`).join('')}</div>`:''}
+    ${cases.length?`<div class="chips" style="margin-bottom:12px">${cases.map(([c,n])=>`<span class="chip">${c} <b>${n}</b></span>`).join('')}</div>`:''}
+    <div class="rings" style="margin-bottom:14px">${ring(n?pa/n*100:0,'Vols embarqués','var(--sky)')}${ring(n?rav/n*100:0,'Ravitaillés','var(--rose)',rav)}${ring(n?nuit.length/n*100:0,'Nuit','var(--violet)')}</div>`+
     `<div class="bars">${gP.map(([k,v])=>pbar(k,`${v.n}`,v.n/(gP[0][1].n)*100,'var(--sky)')).join('')}${gR.map(([k,v])=>pbar('⛽ '+k,`${v.n}`,v.n/(gR[0][1].n)*100,'var(--rose)','var(--orange)')).join('')}</div>`; countUp($('#naval'));
 
   // Carrière
@@ -1505,11 +1537,18 @@ async function delSelected(){ if(!await confirmBox('Supprimer',`Supprimer défin
 function dupSelected(){ for(const id of selected){ const r=findFlight(id); if(r){ S.years[r.y].unshift({...r.f,id:uid()}); } } persist(selected.size+' vol(s) dupliqué(s)'); selected.clear(); renderTable(); }
 
 /* ================= FORMULAIRE ================= */
+const MEMO={
+ cat:`<div class="memo-g"><div><b>Avant le lancement</b><ul><li>Catapultes numérotées de tribord à bâbord : <b>1 → 4</b></li><li>Cats 3 et 4 inutilisables pendant les retours (elles coupent la piste)</li><li><b>MIL ou MAX</b> selon la masse de l'avion (checklist)</li><li>En enchaînement : attendre que l'avion précédent <b>roule sur sa catapulte</b> avant de mettre les gaz</li><li>COMM 2 sur la fréquence du porte-avions (127.500 AM par défaut)</li></ul></div>
+  <div><b>Après le lancement</b><ul><li>Simultanément : <b>train rentré, volets rentrés, virage 30°</b></li><li>Cats 1-2 : virage <b>à droite</b> · Cats 3-4 : virage <b>à gauche</b></li><li>Après 20° d'écart avec le BRC, revenir au BRC</li><li>Tenir <b>300 kt / 500 ft</b> jusqu'à <b>7 Nm</b>, puis plan de vol</li></ul></div></div>`,
+ trap:`<div class="memo-g"><div><b>CASE</b><ul><li><b>CASE I</b> : jour, plafond ≥ 3000 ft, visibilité ≥ 5 Nm</li><li><b>CASE II</b> : plafond 1000–3000 ft</li><li><b>CASE III</b> : météo dégradée et <b>toute opération de nuit</b></li></ul><b>Marshall</b><ul><li>Attente main gauche, 30°, 250 kt, ≈ 5 Nm de diamètre</li><li>À partir de 2000 ft, 1000 ft entre divisions</li></ul></div>
+  <div><b>Landing pattern (CASE I)</b><ul><li><b>IP</b> : 3 Nm derrière, légèrement à droite · <b>350 kt, 800 ft</b>, cap BRC · crosse sortie</li><li><b>Break</b> 1 Nm devant le PA, à gauche, 800 ft, ≈ 3,5 g · train + volets à 250 kt</li><li><b>Vent arrière</b> : 600 ft, on-speed AoA <b>8,1°</b>, ≈ 1,2 Nm d'écart</li><li><b>Base</b> : PA dans les 8 h 30 · −300/−400 ft/min · alarme radio-altimètre 370 ft</li><li><b>Groove</b> : meatball centrée (pente 3,5°), axe tenu · « ball » + carburant</li><li><b>Toucher</b> : gaz en butée (MIL) jusqu'à l'arrêt · brin <b>3</b> = idéal</li><li><b>Bolter / wave-off</b> : BRC, remonter à 600 ft sans toucher la config, puis virage gauche 30°</li></ul></div></div>`
+};
 const SECTIONS=[
   ['Mission','🧭',['date','avion','mission','carte']],
   ['Horaires & conditions','⏱️',['depart','arrivee','duree','periode','meteo']],
   ['Options de vol','🎛️',['vr','objectif','ravito','typeRavito']],
-  ['Porte-avions','⚓',['pa','catapultages','appontages']],
+  ['Catapultage','🚀',['pa','catapultages','catapulte','poussee'],'cat'],
+  ['Appontage','⚓',['caseRecovery','appontages','brin','bolters','waveoffs','lso'],'trap'],
   ['Engagements','💥',['as','aa','asea']],
   ['Notes','📝',['difficultes','resume']],
 ];
@@ -1521,13 +1560,13 @@ function fieldHtml(c,v){
   switch(c.type){
     case 'date': return `<div class="fld">${lab}<input class="in" type="date" data-k="${k}" value="${esc(v)}"></div>`;
     case 'time': return `<div class="fld">${lab}<input class="in" type="time" data-k="${k}" value="${esc(v)}"></div>`;
-    case 'number': if(k==='catapultages'||k==='appontages') return `<div class="fld">${lab}<div class="stepper"><button type="button" class="btn" onclick="stepNum(this,-1)">−</button><input class="in" type="number" min="0" step="1" inputmode="numeric" data-k="${k}" value="${esc(v)}" placeholder="0"><button type="button" class="btn" onclick="stepNum(this,1)">＋</button></div></div>`;
+    case 'number': if(['catapultages','appontages','bolters','waveoffs'].includes(k)) return `<div class="fld">${lab}<div class="stepper"><button type="button" class="btn" onclick="stepNum(this,-1)">−</button><input class="in" type="number" min="0" step="1" inputmode="numeric" data-k="${k}" value="${esc(v)}" placeholder="0"><button type="button" class="btn" onclick="stepNum(this,1)">＋</button></div></div>`;
       return `<div class="fld">${lab}<input class="in" type="number" step="any" data-k="${k}" value="${esc(v)}"></div>`;
     case 'duration': return `<div class="fld">${lab}<div class="durbox"><span class="v" id="durV">0:00</span><div style="flex:1"><div class="pb"><i id="durP" style="width:0"></i></div><div class="dim" style="font-size:11.5px;margin-top:5px" id="durH"></div></div></div></div>`;
     case 'longtext': return `<div class="fld wide">${lab}<textarea class="in" data-k="${k}">${esc(v)}</textarea></div>`;
     case 'yesno': case 'checkbox': return `<div class="fld">${lab}<label class="sw"><input type="checkbox" data-k="${k}" data-bool ${v==='OUI'?'checked':''}><i></i><span class="muted">${v==='OUI'?'OUI':'NON'}</span></label></div>`;
     case 'yesno3': return `<div class="fld">${lab}<div class="seg">${[['','—',''],['OUI','OUI','ok'],['NON','NON','no']].map(([val,t,cl])=>`<label><input type="radio" name="r_${k}" data-k="${k}" value="${val}" ${String(v||'')===val?'checked':''}><span class="${cl}">${t}</span></label>`).join('')}</div></div>`;
-    case 'segment': { const L=orderedList(k); return `<div class="fld">${lab}<div class="seg">${L.map(o=>`<label><input type="radio" name="r_${k}" data-k="${k}" value="${esc(o)}" ${v===o?'checked':''}><span class="${o==='NUIT'?'nuit':o==='JOUR'?'jour':''}">${o==='NUIT'?'🌙 ':o==='JOUR'?'☀️ ':''}${esc(o)}</span></label>`).join('')}</div></div>`; }
+    case 'segment': { const L=[...(c.blank?['']:[]),...orderedList(k)]; return `<div class="fld${L.length>3?' w2':''}">${lab}<div class="seg">${L.map(o=>`<label><input type="radio" name="r_${k}" data-k="${k}" value="${esc(o)}" ${(v??'')===o?'checked':''}><span class="${o==='NUIT'?'nuit':o==='JOUR'?'jour':''}${k==='brin'&&o==='3'?' b3':''}">${o==='NUIT'?'🌙 ':o==='JOUR'?'☀️ ':''}${o===''?'—':k==='brin'?'Brin '+esc(o)+(o==='3'?' ★':''):esc(o)}</span></label>`).join('')}</div></div>`; }
     case 'select': { const L=orderedList(k); if(v&&!L.includes(v)) L.unshift(v); const U=listUsage(k);
       return `<div class="fld">${lab}<select class="in" data-k="${k}" data-sel><option value="">— choisir —</option>${L.map(o=>`<option value="${esc(o)}" ${o===v?'selected':''}>${esc(optLabel(k,o,U))}</option>`).join('')}<option value="__add">➕ Ajouter une valeur…</option></select></div>`; }
     default: return `<div class="fld">${lab}<input class="in" data-k="${k}" value="${esc(v)}"></div>`;
@@ -1543,11 +1582,13 @@ function renderForm(f){
   $('#vSub').textContent=f?`${fmtDate(f.date)} · ${f.avion} · feuille ${sh}`:'Enregistrer une mission dans le carnet';
   $('#vDel').hidden=!f;
   const used=new Set(); let h='';
-  SECTIONS.forEach(([t,ic,keys],si)=>{
+  SECTIONS.forEach(([t,ic,keys,mk],si)=>{
     const cs=keys.map(col).filter(Boolean); cs.forEach(c=>used.add(c.key));
     let extra='';
     if(si===0) extra=`<div class="fld"><label class="l">Feuille (année du carnet)</label><select class="in" id="fSheet"><option value="">Auto (année de la date)</option>${sheets().map(y=>`<option ${y===sh?'selected':''}>${y}</option>`).join('')}</select></div>`;
-    h+=`<div class="card fsec"><h3><span class="n">${si+1}</span>${ic} ${t}</h3><div class="fgrid">${cs.map(c=>fieldHtml(c,data[c.key])).join('')}${extra}</div></div>`;
+    if(mk==='trap') extra=`<div class="fld wide"><div class="trapinfo" id="trapInfo"></div></div>`;
+    if(mk==='cat') extra=`<div class="fld wide"><div class="trapinfo" id="catInfo"></div></div>`;
+    h+=`<div class="card fsec"><h3><span class="n">${si+1}</span>${ic} ${t}</h3><div class="fgrid">${cs.map(c=>fieldHtml(c,data[c.key])).join('')}${extra}</div>${mk&&MEMO[mk]?`<details class="memo"><summary>📘 Mémo procédure — ${t.toLowerCase()} (Carrier Operations, VFA-103)</summary>${MEMO[mk]}</details>`:''}</div>`;
   });
   const rest=S.columns.filter(c=>!used.has(c.key));
   if(rest.length) h+=`<div class="card fsec"><h3><span class="n">${SECTIONS.length+1}</span>🧩 Champs personnalisés</h3><div class="fgrid">${rest.map(c=>fieldHtml(c,data[c.key])).join('')}</div></div>`;
@@ -1556,7 +1597,16 @@ function renderForm(f){
   $$('#form [data-bool]').forEach(b=>b.onchange=()=>b.nextElementSibling.nextElementSibling.textContent=b.checked?'OUI':'NON');
   $$('#form [data-k="depart"],#form [data-k="arrivee"]').forEach(i=>i.oninput=updDur);
   $('#form [data-k="date"]')?.addEventListener('change',()=>{});
-  updDur();
+  $('#form').addEventListener('change',carrierInfo); $('#form').addEventListener('input',carrierInfo);
+  $$('#form input[name="r_periode"]').forEach(r=>r.addEventListener('change',()=>{ const c=$('#form input[name="r_caseRecovery"]:checked'); if(r.checked&&r.value==='NUIT'&&(!c||!c.value)){ const x=$('#form input[name="r_caseRecovery"][value="CASE III"]'); if(x){ x.checked=true; toast('Vol de nuit : CASE III sélectionné automatiquement'); carrierInfo(); } } }));
+  updDur(); carrierInfo();
+}
+function carrierInfo(){ if(!$('#trapInfo')) return; const f=readForm(); const tr=+f.appontages||0, bo=+f.bolters||0, wo=+f.waveoffs||0, pas=tr+bo+wo;
+  const brin={'1':'posé court','2':'un peu court','3':'★ idéal — crosse au milieu des brins','4':'posé long'}[f.brin];
+  $('#trapInfo').innerHTML=[pas?`<span class="tag c">${pas} passage${pas>1?'s':''}</span> <span class="tag ${tr/pas>=.75?'g':tr/pas>=.5?'a':'r'}">taux de trap ${Math.round(tr/pas*100)}%</span>`:'<span class="dim">Saisissez appontages, bolters et wave-offs pour le taux de réussite</span>',
+    f.brin?`<span class="tag ${f.brin==='3'?'g':'a'}">Brin ${f.brin} : ${brin}</span>`:'',
+    f.caseRecovery==='CASE III'?'<span class="tag">CASE III : approche aux instruments (ICLS)</span>':f.caseRecovery==='CASE I'?'<span class="tag">CASE I : marshall → IP → break</span>':''].join(' ');
+  const cat=f.catapulte; $('#catInfo').innerHTML= cat? `<span class="tag c">${cat} : virage ${/[12]$/.test(cat)?'à droite':'à gauche'} après le lancement</span>${/[34]$/.test(cat)?' <span class="tag a">Cats 3-4 indisponibles pendant les retours</span>':''}${f.poussee?` <span class="tag">${f.poussee}</span>`:''}` : '<span class="dim">Choisissez la catapulte pour le rappel de départ</span>';
 }
 function readForm(){
   const f={};
@@ -1762,8 +1812,8 @@ let curList=null;
 const TYPE_LABEL={date:'Date',time:'Heure',duration:'Durée (calcul auto)',select:'Menu déroulant',segment:'Choix (boutons)',yesno:'Interrupteur OUI/NON',yesno3:'OUI / NON / vide',checkbox:'Case à cocher',text:'Texte court',longtext:'Texte long',number:'Nombre'};
 /* ---------- ordre des menus déroulants ---------- */
 const LSORT={used:'Plus utilisé',hours:'Plus d\'heures',manual:'Manuel',alpha:'A → Z'};
-function lsMode(k){ const m=(S.settings.lsort||{})[k]; return m || (k==='periode'?'manual':'used'); }
-function lsShow(k){ const s=(S.settings.lshow||{})[k]; return s===undefined ? k!=='periode' : s; }
+function lsMode(k){ const m=(S.settings.lsort||{})[k]; return m || (['periode','catapulte','poussee','caseRecovery','brin','lso'].includes(k)?'manual':'used'); }
+function lsShow(k){ const s=(S.settings.lshow||{})[k]; return s===undefined ? !['periode','lso'].includes(k) : s; }
 function listUsage(k){ const m={}; allFlights().forEach(f=>{ const v=f[k]; if(!v) return; const o=m[v]??={n:0,min:0,last:''}; o.n++; o.min+=durMin(f)||0; if(f.date>o.last) o.last=f.date; }); return m; }
 function orderVals(k,vals,mode){ mode=mode||lsMode(k); const u=listUsage(k), idx=new Map(vals.map((v,i)=>[v,i])); const A=[...vals]; const st=v=>String(v).replace(/^\*\s*/,'');
   if(mode==='used') A.sort((a,b)=>(u[b]?.n||0)-(u[a]?.n||0)||(u[b]?.min||0)-(u[a]?.min||0)||idx.get(a)-idx.get(b));
