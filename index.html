@@ -671,7 +671,7 @@ html.fx-stealth .card.hud::after{opacity:.3}
       </div>
       <div class="grid g2" style="margin-top:16px">
         <div class="card span2" style="grid-column:1/-1"><h3>☁️ Sauvegarde en ligne (GitHub)</h3>
-          <p class="muted" style="margin-top:0">Vos données sont enregistrées dans ce navigateur <b>et</b> dans le dépôt GitHub du site (fichier <code>data/carnet.json</code>, historique de toutes les versions conservé par GitHub). Ainsi rien n'est perdu, même si vous changez d'ordinateur ou videz le navigateur. Il faut une seule fois coller un jeton d'accès GitHub (il reste uniquement dans ce navigateur).</p>
+          <p class="muted" style="margin-top:0">Synchronise automatiquement vos vols entre le PC et le téléphone : les vols des deux appareils sont <b>fusionnés</b> (aucun n'est perdu, les suppressions et modifications les plus récentes gagnent). Les données sont enregistrées dans ce navigateur <b>et</b> dans le dépôt GitHub du site (fichier <code>data/carnet.json</code>, historique de toutes les versions conservé par GitHub). Ainsi rien n'est perdu, même si vous changez d'ordinateur ou videz le navigateur. Il faut une seule fois coller un jeton d'accès GitHub (il reste uniquement dans ce navigateur).</p>
           <div class="row">
             <input class="in" id="ghRepo" placeholder="propriétaire/dépôt" style="max-width:260px">
             <input class="in" id="ghTok" type="password" placeholder="Jeton GitHub (github_pat_…)" style="max-width:340px">
@@ -680,7 +680,9 @@ html.fx-stealth .card.hud::after{opacity:.3}
           </div>
           <div class="row" style="margin-top:12px">
             <button class="btn ok" onclick="ghPush()">☁ Enregistrer en ligne maintenant</button>
-            <button class="btn" onclick="ghPull(true)">⤓ Récupérer la version en ligne</button>
+            <button class="btn" onclick="ghPull(true)">⇅ Synchroniser maintenant</button>
+            <button class="btn" onclick="ghDevice()">📱 Connecter un autre appareil</button>
+            <button class="btn sm" onclick="ghReplace()" title="Écraser ce navigateur par la version en ligne">⤓ Remplacer par la version en ligne</button>
             <label class="sw"><input type="checkbox" id="ghAuto"><i></i> Enregistrer en ligne automatiquement à chaque modification</label>
           </div>
           <div id="ghInfo" style="margin-top:12px"></div>
@@ -1145,6 +1147,7 @@ function animateBars(root=document){ requestAnimationFrame(()=>root.querySelecto
 function go(p){ location.hash=p; }
 function route(){
   ensureCols();
+  if(location.hash.startsWith('#connect=')){ ghFromLink(); lastPull=0; ghPull(false); }
   const p=(location.hash||'#dashboard').slice(1).split('/')[0] || 'dashboard';
   $$('.page').forEach(s=>s.classList.toggle('on',s.id==='p-'+p));
   $$('.nav a').forEach(a=>a.classList.toggle('on',a.dataset.p===p));
@@ -1533,8 +1536,8 @@ function renderTable(){
 }
 function updSel(){ for(const id of [...selected]) if(!findFlight(id)) selected.delete(id); $('#selBar').hidden=!selected.size; $('#selN').textContent=selected.size+' sélectionné(s)'; }
 function resetFilters(){ $('#fq').value=''; ['#fYear','#fAvion','#fMission','#fCarte'].forEach(i=>$(i).value=''); ['#fNuit','#fJour','#fVR','#fRav','#fPA','#fObj'].forEach(i=>$(i).checked=false); renderTable(); }
-async function delSelected(){ if(!await confirmBox('Supprimer',`Supprimer définitivement ${selected.size} vol(s) ?`)) return; snapshot('Avant suppression'); for(const id of selected){ const r=findFlight(id); if(r) S.years[r.y].splice(r.i,1); } selected.clear(); persist('Vols supprimés'); renderTable(); }
-function dupSelected(){ for(const id of selected){ const r=findFlight(id); if(r){ S.years[r.y].unshift({...r.f,id:uid()}); } } persist(selected.size+' vol(s) dupliqué(s)'); selected.clear(); renderTable(); }
+async function delSelected(){ if(!await confirmBox('Supprimer',`Supprimer définitivement ${selected.size} vol(s) ?`)) return; snapshot('Avant suppression'); for(const id of selected){ const r=findFlight(id); if(r){ tomb(id); S.years[r.y].splice(r.i,1); } } selected.clear(); persist('Vols supprimés'); renderTable(); }
+function dupSelected(){ for(const id of selected){ const r=findFlight(id); if(r){ S.years[r.y].unshift({...r.f,id:uid(),_u:Date.now()}); } } persist(selected.size+' vol(s) dupliqué(s)'); selected.clear(); renderTable(); }
 
 /* ================= FORMULAIRE ================= */
 const MEMO={
@@ -1631,13 +1634,13 @@ async function saveFlight(again){
   if(bad.length){ bad.forEach(c=>$(`#form [data-k="${c.key}"]`)?.classList.add('err')); toast('Champs obligatoires : '+bad.map(c=>c.label).join(', '),'e'); return; }
   let sh=$('#fSheet').value || f.date.slice(0,4);
   if(!S.years[sh]){ S.years[sh]=[]; toast('Nouvelle feuille « '+sh+' » créée','w'); }
-  if(editing){ const r=findFlight(editing); const nf={...r.f,...f,id:editing}; delete nf._s;
+  if(editing){ const r=findFlight(editing); const nf={...r.f,...f,id:editing,_u:Date.now()}; delete nf._s;
     if(r.y===sh) S.years[sh][r.i]=nf; else { S.years[r.y].splice(r.i,1); S.years[sh].unshift(nf); } }
-  else S.years[sh].unshift({id:uid(),...f});
+  else S.years[sh].unshift({id:uid(),...f,_u:Date.now()});
   persist(editing?'✔ Vol mis à jour':'✔ Vol enregistré');
   if(again){ history.replaceState(null,'','#vol'); renderForm(null); window.scrollTo(0,0); } else go('carnet');
 }
-async function delCurrent(){ if(!editing||!await confirmBox('Supprimer ce vol','Cette action est définitive (un point de restauration est créé).')) return; snapshot('Avant suppression'); const r=findFlight(editing); S.years[r.y].splice(r.i,1); persist('Vol supprimé'); go('carnet'); }
+async function delCurrent(){ if(!editing||!await confirmBox('Supprimer ce vol','Cette action est définitive (un point de restauration est créé).')) return; snapshot('Avant suppression'); const r=findFlight(editing); tomb(editing); S.years[r.y].splice(r.i,1); persist('Vol supprimé'); go('carnet'); }
 function newFlight(){ if(location.hash==='#vol') renderForm(null); else go('vol'); }
 function copyLast(){ const last=allFlights().filter(f=>f.avion).sort((a,b)=>b.date.localeCompare(a.date))[0]; if(!last) return; const keep=editing; renderForm({...last,id:'__tmp'}); editing=keep; $('#vTitle').textContent=keep?'Édition du vol':'Nouveau vol'; $('#vDel').hidden=!keep; const d=$('#form [data-k="date"]'); if(!keep){ const t=new Date(); d.value=`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`; } toast('Valeurs du dernier vol reprises'); }
 // findFlight sur id temporaire
@@ -1766,13 +1769,48 @@ async function ghApi(method,body){
   if(!r.ok){ let m=''; try{ m=(await r.json()).message; }catch(e){} const err=new Error(r.status===401?'jeton invalide ou expiré':r.status===403||r.status===404&&GH.token?'accès refusé (vérifiez le dépôt et la permission « Contents : Read and write »)':(m||('HTTP '+r.status))); err.status=r.status; throw err; }
   return r.json();
 }
-async function ghRemote(){ try{ const j=await ghApi('GET'); GH.sha=j.sha; return JSON.parse(b64d(j.content)); }catch(e){ if(e.status===404 && !GH.token) return null; throw e; } }
+
+/* ---------- synchronisation multi-appareils (fusion) ---------- */
+function tomb(id){ (S.deleted??={})[id]=Date.now(); }
+const canonF=f=>JSON.stringify(Object.keys(f).filter(k=>k!=='_s'&&k!=='_u'&&f[k]!==''&&f[k]!=null).sort().map(k=>[k,f[k]]));
+let SEEDMAP=null; const seedEq=f=>{ if(!SEEDMAP){ SEEDMAP=new Map(); if(typeof SEED!=='undefined') Object.values(SEED.years).flat().forEach(x=>SEEDMAP.set(x.id,canonF(x))); } return SEEDMAP.get(f.id)===canonF(f); };
+const fsig=f=>[f.date||'',f.depart||'',f.arrivee||'',norm(f.avion||'')].join('|');
+function mergeStates(A,B){
+  if(!B||!B.years) return A; if(!A||!A.years) return B;
+  seedEq({});
+  const nw=(B.savedAt||'')>(A.savedAt||'')?B:A, od=nw===B?A:B;
+  const out=structuredClone({...nw,years:{}});
+  const del={}; [od.deleted||{},nw.deleted||{}].forEach(d=>{ for(const k in d) del[k]=Math.max(del[k]||0,d[k]); });
+  const pick=new Map(), bySig=new Map();
+  [[od,false],[nw,true]].forEach(([st,isNw])=>{ for(const [y,arr] of Object.entries(st.years||{})) for(const f0 of arr){ const f={...f0}; delete f._s;
+    let id=f.id; if(!pick.has(id)){ const s=fsig(f), sid=bySig.get(s); if(sid&&pick.has(sid)){ id=sid; f.id=sid; } }
+    const cur=pick.get(id); let take=!cur || (f._u||0)>(cur.f._u||0) || ((f._u||0)===(cur.f._u||0)&&isNw);
+    if(cur && !(f._u||0) && !(cur.f._u||0) && canonF(f)!==canonF(cur.f)){ const a=seedEq(cur.f), b=seedEq(f); if(a!==b) take=a; }
+    if(take) pick.set(id,{f,y});
+    bySig.set(fsig(f),id); } });
+  const yrs=new Set([...Object.keys(od.years||{}),...Object.keys(nw.years||{})]); yrs.forEach(y=>out.years[y]=[]);
+  const has=(st,id)=>Object.values(st.years||{}).some(a=>a.some(x=>x.id===id));
+  for(const {f,y} of pick.values()){ if(del[f.id] && del[f.id]>=(f._u||0)) continue;
+    if(SEEDMAP&&SEEDMAP.has(f.id)&&seedEq(f)&&[A,B].some(st=>st.savedAt&&!has(st,f.id))) continue; // ancien vol supprimé sur un appareil
+    out.years[y].push(f); }
+  for(const y in out.years) out.years[y].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.depart||'').localeCompare(a.depart||''));
+  out.deleted=del;
+  const H=new Map(); [...(od.hist||[]),...(nw.hist||[])].forEach(h=>H.set(h.year,h)); out.hist=[...H.values()].sort((a,b)=>a.year-b.year);
+  out.lists={...(od.lists||{}),...(nw.lists||{})}; for(const k in od.lists||{}){ const L=out.lists[k]=[...(out.lists[k]||[])]; od.lists[k].forEach(v=>{ if(!L.includes(v)) L.push(v); }); }
+  out.columns=[...(nw.columns||[])]; (od.columns||[]).forEach(c=>{ if(!out.columns.some(x=>x.key===c.key)) out.columns.push(c); });
+  out.savedAt=[A.savedAt||'',B.savedAt||''].sort().pop()||null;
+  return out;
+}
+const stSig=st=>JSON.stringify([Object.fromEntries(Object.entries(st.years||{}).map(([y,a])=>[y,a.map(f=>{ const {_s,...r}=f; return r; })])),st.hist,st.lists,st.columns,st.deleted||{},st.settings]);
+function applyMerged(M,msg){ const before=allFlights().length; S=M; ensureCols(); try{ localStorage.setItem(LS_KEY,JSON.stringify(S)); }catch(e){} try{ applyTheme(); route(); }catch(e){ console.warn(e); } const d=allFlights().length-before; setStatus(true,'Synchronisé · '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})); if(msg) toast(msg+(d>0?` · +${d} vol(s)`:d<0?` · ${d} vol(s)`:'')); }
+let lastPull=0;
+async function ghRemote(){ try{ const j=await ghApi('GET'); GH.sha=j.sha; let txt= j.content ? b64d(j.content) : await fetch(j.download_url+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.text()); return JSON.parse(txt); }catch(e){ if(e.status===404) return null; throw e; } }
 function ghQueue(){ if(!GH.token||!GH.repo||!GH.auto) return; ghDirty=true; clearTimeout(ghTimer); ghTimer=setTimeout(()=>ghPush(true),2500); }
 async function ghPush(silent){
   if(!GH.token||!GH.repo){ if(!silent){ toast('Connectez d\'abord votre dépôt GitHub (page Sauvegarde)','w'); go('sauvegarde'); } return; }
   if(ghBusy){ ghDirty=true; return; } ghBusy=true; ghDirty=false;
   try{
-    if(!GH.sha){ try{ const j=await ghApi('GET'); GH.sha=j.sha; }catch(e){ if(e.status!==404) throw e; } }
+    const rem=await ghRemote(); if(rem&&rem.years){ const M=mergeStates(S,rem); if(stSig(M)!==stSig(S)) applyMerged(M,'☁ Vols de l\'autre appareil récupérés'); }
     const body={message:`Carnet de vol : ${allFlights().length} vols — ${new Date().toLocaleString('fr-FR')}`, content:b64e(JSON.stringify(S,(k,v)=>k==='_s'?undefined:v,1))};
     if(GH.sha) body.sha=GH.sha;
     let j; try{ j=await ghApi('PUT',body); }catch(e){ if(e.status===409||e.status===422){ const g=await ghApi('GET'); GH.sha=body.sha=g.sha; j=await ghApi('PUT',body); } else throw e; }
@@ -1783,17 +1821,31 @@ async function ghPush(silent){
 }
 async function ghPull(manual){
   if(!GH.repo) return manual&&toast('Indiquez le dépôt GitHub','w');
+  if(!manual && Date.now()-lastPull<45000) return; lastPull=Date.now();
   try{
-    const r=await ghRemote(); if(!r||!r.years){ if(manual) toast('Aucune sauvegarde en ligne trouvée','w'); return; }
-    const newer=!S.savedAt || (r.savedAt && r.savedAt>S.savedAt);
-    if(manual){ if(!await confirmBox('Récupérer la version en ligne',`Remplacer les données de ce navigateur par la version en ligne du <b>${r.savedAt?new Date(r.savedAt).toLocaleString('fr-FR'):'—'}</b> (${Object.values(r.years).reduce((s,a)=>s+a.length,0)} vols) ? Un point de restauration est créé avant.`,'Récupérer','pri')) return; }
-    else if(!newer) return;
-    if(S.savedAt) snapshot('Avant récupération en ligne');
-    const keep=S.settings; S=r; S.settings={...(keep||{}),...(r.settings||{})};
-    try{ localStorage.setItem(LS_KEY,JSON.stringify(S)); }catch(e){}
-    applyTheme(); setStatus(true,'Version en ligne chargée'); route(); toast(manual?'Version en ligne restaurée':'☁ Version en ligne plus récente chargée');
+    const r=await ghRemote(); if(!r||!r.years){ if(manual) toast('Aucune sauvegarde en ligne trouvée','w'); if(GH.token) ghPush(true); return; }
+    const M=mergeStates(S,r); const locCh=stSig(M)!==stSig(S), remCh=stSig(M)!==stSig(r);
+    if(locCh){ if(S.savedAt) snapshot('Avant synchronisation'); applyMerged(M, manual?'☁ Synchronisé avec la version en ligne':'☁ Données synchronisées depuis l\'autre appareil'); }
+    else if(manual) toast('✔ Déjà à jour avec la version en ligne');
+    if(remCh && GH.token) ghPush(true);
+    else if(!locCh) setStatus(true,'Synchronisé · '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}));
   }catch(e){ if(manual) toast('Lecture en ligne impossible : '+e.message,'e'); }
 }
+async function ghReplace(){ const r=await ghRemote().catch(()=>null); if(!r||!r.years) return toast('Aucune sauvegarde en ligne','w');
+  if(!await confirmBox('Remplacer par la version en ligne',`Remplacer entièrement les données de ce navigateur par la version en ligne (${Object.values(r.years).reduce((s,a)=>s+a.length,0)} vols) ? Un point de restauration est créé.`,'Remplacer')) return;
+  snapshot('Avant remplacement'); applyMerged(r,'Version en ligne chargée'); }
+function ghLink(){ return location.origin+location.pathname+'#connect='+btoa(JSON.stringify({r:GH.repo,t:GH.token})); }
+async function ghDevice(){
+  if(!GH.token) return toast('Connectez d\'abord ce navigateur avec votre jeton','w');
+  const L=ghLink();
+  modal('📱 Connecter un autre appareil',`<p class="muted" style="margin-top:0">Scannez ce QR code avec l'appareil photo de votre téléphone (ou ouvrez le lien sur l'autre ordinateur). Le carnet s'ouvrira <b>déjà connecté</b> et fusionnera automatiquement ses vols avec ceux-ci.</p>
+    <div id="qrBox" style="display:grid;place-items:center;background:#fff;border-radius:12px;padding:14px;width:max-content;margin:10px auto"></div>
+    <div class="row"><input class="in" readonly value="${esc(L)}" style="flex:1;font-size:11px" onclick="this.select()"><button class="btn" onclick="navigator.clipboard.writeText('${L}').then(()=>toast('Lien copié'))">Copier</button></div>
+    <p class="dim" style="font-size:12px;margin-bottom:0">⚠ Ce lien contient votre clé d'accès GitHub : ne le partagez avec personne.</p>`,[['Fermer',true,'pri']]);
+  const draw=()=>{ try{ new QRCode($('#qrBox'),{text:L,width:220,height:220,correctLevel:QRCode.CorrectLevel.L}); }catch(e){ $('#qrBox').textContent='QR indisponible : utilisez le lien'; } };
+  if(window.QRCode) draw(); else { const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; s.onload=draw; s.onerror=()=>{ $('#qrBox').textContent='QR indisponible : utilisez le lien'; }; document.head.appendChild(s); }
+}
+function ghFromLink(){ const m=/^#connect=(.+)$/.exec(location.hash); if(!m) return false; try{ const o=JSON.parse(atob(decodeURIComponent(m[1]))); GH.repo=o.r; GH.token=o.t; GH.auto=true; GH.sha=null; ghStore(); toast('✔ Appareil connecté à la sauvegarde en ligne'); }catch(e){ toast('Lien de connexion invalide','e'); } history.replaceState(null,'',location.pathname+'#dashboard'); return true; }
 async function ghSaveCfg(){
   GH.repo=$('#ghRepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,''); GH.token=$('#ghTok').value.trim(); GH.sha=null; ghStore();
   if(!GH.repo||!GH.token) return toast('Dépôt et jeton requis','w');
@@ -2072,8 +2124,11 @@ if(!window.Chart||!window.ExcelJS) toast('Bibliothèques non chargées : connexi
 $('#ghAuto').onchange=e=>{ GH.auto=e.target.checked; ghStore(); if(GH.auto) ghQueue(); };
 try{ navigator.storage&&navigator.storage.persist&&navigator.storage.persist(); }catch(e){}
 fxInit(); radarInit(); clocks(); setInterval(clocks,1000);
+ghFromLink();
 route(); uxApply();
 ghPull(false);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) ghPull(false); });
+setInterval(()=>{ if(!document.hidden) ghPull(false); },180000);
 </script>
 </body>
 </html>
