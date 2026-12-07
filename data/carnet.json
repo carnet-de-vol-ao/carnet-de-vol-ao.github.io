@@ -4526,6 +4526,37 @@
   ],
   "2026": [
    {
+    "id": "18km75blbkz6",
+    "date": "2026-12-07",
+    "avion": "F18 SUPER HORNET",
+    "mission": "Tanker (ravitaillement en vol)",
+    "carte": "MARIANNE",
+    "depart": "21:10",
+    "arrivee": "23:25",
+    "periode": "NUIT",
+    "meteo": "NUAGEUX",
+    "vr": "NON",
+    "objectif": "OUI",
+    "ravito": "OUI",
+    "typeRavito": "A400M",
+    "pa": "CVN 75",
+    "catapultages": "0",
+    "catapulte": "Cat 2",
+    "poussee": "MAX",
+    "caseRecovery": "CASE III",
+    "appontages": "1",
+    "brin": "3",
+    "bolters": "",
+    "waveoffs": "",
+    "lso": "_OK_ (parfait)",
+    "as": "",
+    "aa": "",
+    "asea": "",
+    "difficultes": "",
+    "resume": "",
+    "_u": 1796682416370
+   },
+   {
     "id": "a1ma8572rxni",
     "date": "2026-12-06",
     "avion": "F18 SUPER HORNET",
@@ -8245,6 +8276,6 @@
    "avion": "used"
   }
  },
- "savedAt": "2026-12-06T15:00:29.366Z",
+ "savedAt": "2026-12-07T22:26:56.370Z",
  "deleted": {}
 }
