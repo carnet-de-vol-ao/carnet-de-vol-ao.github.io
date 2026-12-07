@@ -498,7 +498,8 @@
    "RAFALE B",
    "C-130",
    "T 45",
-   "F100D"
+   "F100D",
+   "F8 CRUSADER"
   ],
   "periode": [
    "JOUR",
@@ -8276,6 +8277,6 @@
    "avion": "used"
   }
  },
- "savedAt": "2026-12-07T22:26:56.370Z",
+ "savedAt": "2026-12-07T22:30:37.364Z",
  "deleted": {}
 }
