@@ -4581,6 +4581,37 @@
     "appontages": "2"
    },
    {
+    "id": "z7ger320hwkw",
+    "date": "2026-12-05",
+    "avion": "F8 CRUSADER",
+    "mission": "Navigation / Training",
+    "carte": "MARIANNE",
+    "depart": "09:31",
+    "arrivee": "11:54",
+    "periode": "JOUR",
+    "meteo": "PLUIE",
+    "vr": "NON",
+    "objectif": "OUI",
+    "ravito": "OUI",
+    "typeRavito": "A400M",
+    "pa": "",
+    "catapultages": "",
+    "catapulte": "",
+    "poussee": "",
+    "caseRecovery": "",
+    "appontages": "",
+    "brin": "",
+    "bolters": "",
+    "waveoffs": "",
+    "lso": "",
+    "as": "",
+    "aa": "",
+    "asea": "",
+    "difficultes": "",
+    "resume": "",
+    "_u": 1796682711344
+   },
+   {
     "id": "b0pvnjjii5o1",
     "date": "2026-12-03",
     "avion": "EF18 GROWLER",
@@ -8277,6 +8308,6 @@
    "avion": "used"
   }
  },
- "savedAt": "2026-12-07T22:30:37.364Z",
+ "savedAt": "2026-12-07T22:31:51.344Z",
  "deleted": {}
 }
