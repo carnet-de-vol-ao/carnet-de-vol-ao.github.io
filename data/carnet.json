@@ -4527,6 +4527,37 @@
   ],
   "2026": [
    {
+    "id": "s2xj6cr2ine6",
+    "date": "2026-12-10",
+    "avion": "F-16C Viper",
+    "mission": "Ground Attack",
+    "carte": "MARIANNE",
+    "depart": "21:16",
+    "arrivee": "23:10",
+    "periode": "JOUR",
+    "meteo": "CLAIR",
+    "vr": "NON",
+    "objectif": "OUI",
+    "ravito": "NON",
+    "typeRavito": "",
+    "pa": "",
+    "catapultages": "",
+    "catapulte": "",
+    "poussee": "",
+    "caseRecovery": "",
+    "appontages": "",
+    "brin": "",
+    "bolters": "",
+    "waveoffs": "",
+    "lso": "",
+    "as": "Véhicule blindé BMP-2",
+    "aa": "",
+    "asea": "",
+    "difficultes": "",
+    "resume": "",
+    "_u": 1797003552750
+   },
+   {
     "id": "18km75blbkz6",
     "date": "2026-12-07",
     "avion": "F18 SUPER HORNET",
@@ -8308,6 +8339,6 @@
    "avion": "used"
   }
  },
- "savedAt": "2026-12-07T22:31:51.344Z",
+ "savedAt": "2026-12-11T15:39:12.750Z",
  "deleted": {}
 }
