@@ -4527,6 +4527,37 @@
   ],
   "2026": [
    {
+    "id": "4mn0abjy1rs6",
+    "date": "2026-12-15",
+    "avion": "F/A-18C Hornet",
+    "mission": "Navigation / Training",
+    "carte": "MARIANNE",
+    "depart": "13:00",
+    "arrivee": "15:00",
+    "periode": "JOUR",
+    "meteo": "NUAGEUX",
+    "vr": "NON",
+    "objectif": "OUI",
+    "ravito": "OUI",
+    "typeRavito": "A400M",
+    "pa": "CVN 75",
+    "catapultages": "1",
+    "catapulte": "Cat 1",
+    "poussee": "MAX",
+    "caseRecovery": "CASE I",
+    "appontages": "1",
+    "brin": "3",
+    "bolters": "",
+    "waveoffs": "",
+    "lso": "_OK_ (parfait)",
+    "as": "",
+    "aa": "",
+    "asea": "",
+    "difficultes": "",
+    "resume": "",
+    "_u": 1797357164262
+   },
+   {
     "id": "s2xj6cr2ine6",
     "date": "2026-12-10",
     "avion": "F-16C Viper",
@@ -8339,6 +8370,6 @@
    "avion": "used"
   }
  },
- "savedAt": "2026-12-11T15:39:12.750Z",
+ "savedAt": "2026-12-15T17:52:44.262Z",
  "deleted": {}
 }
