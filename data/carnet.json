@@ -4528,6 +4528,37 @@
   ],
   "2026": [
    {
+    "id": "erpv9tekg3hl",
+    "date": "2026-12-20",
+    "avion": "F-14 Tomcat",
+    "mission": "Navigation / Training",
+    "carte": "MARIANNE",
+    "depart": "18:00",
+    "arrivee": "19:55",
+    "periode": "JOUR",
+    "meteo": "",
+    "vr": "NON",
+    "objectif": "OUI",
+    "ravito": "OUI",
+    "typeRavito": "A330 MRTT",
+    "pa": "CVN 75",
+    "catapultages": "1",
+    "catapulte": "Cat 1",
+    "poussee": "MAX",
+    "caseRecovery": "",
+    "appontages": "",
+    "brin": "",
+    "bolters": "",
+    "waveoffs": "",
+    "lso": "",
+    "as": "",
+    "aa": "",
+    "asea": "",
+    "difficultes": "",
+    "resume": "",
+    "_u": 1797841562025
+   },
+   {
     "id": "4mn0abjy1rs6",
     "date": "2026-12-15",
     "avion": "F/A-18C Hornet",
@@ -8371,6 +8402,6 @@
    "avion": "used"
   }
  },
- "savedAt": "2026-12-21T08:25:40.697Z",
+ "savedAt": "2026-12-21T08:26:02.025Z",
  "deleted": {}
 }
