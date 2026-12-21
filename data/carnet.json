@@ -449,7 +449,8 @@
    "B767",
    "Rafale NOUNOU",
    "SUPER HORNET",
-   "A400M"
+   "A400M",
+   "A330 MRTT"
   ],
   "avion": [
    "Black Shark 2",
@@ -8370,6 +8371,6 @@
    "avion": "used"
   }
  },
- "savedAt": "2026-12-15T17:52:44.262Z",
+ "savedAt": "2026-12-21T08:25:40.697Z",
  "deleted": {}
 }
