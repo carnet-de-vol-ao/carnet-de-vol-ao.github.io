@@ -77,22 +77,22 @@
   },
   {
    "key": "as",
-   "label": "A/S",
-   "type": "select",
+   "label": "Air / Sol — cibles détruites",
+   "type": "kills",
    "builtin": true,
    "show": false
   },
   {
    "key": "aa",
-   "label": "A/A",
-   "type": "select",
+   "label": "Air / Air — cibles abattues",
+   "type": "kills",
    "builtin": true,
    "show": false
   },
   {
    "key": "asea",
-   "label": "A/Sea",
-   "type": "select",
+   "label": "Air / Mer — cibles détruites",
+   "type": "kills",
    "builtin": true,
    "show": false
   },
