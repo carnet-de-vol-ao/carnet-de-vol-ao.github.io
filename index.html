@@ -490,6 +490,11 @@ html.fx-stealth .card.hud::after{opacity:.3}
 
 .fgrid .fld.w2{grid-column:span 2}.fld.w2 .seg{flex-wrap:nowrap}
 @media (max-width:820px){.fgrid .fld.w2{grid-column:1/-1}.fld.w2 .seg{flex-wrap:wrap}}
+
+.kills .krows{display:flex;flex-direction:column;gap:8px}
+.krow{display:grid;grid-template-columns:minmax(0,1fr) 190px auto;gap:8px;align-items:center;animation:pop .2s both}
+.krow .stepper .in{font-size:16px}
+@media (max-width:820px){.krow{grid-template-columns:1fr auto}.krow .ksel{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -569,7 +574,7 @@ html.fx-stealth .card.hud::after{opacity:.3}
         <div class="card hud c4"><h3>🛬 Derniers vols</h3><div class="tl" id="recent"></div></div>
 
         <div class="card hud c4"><h3>🌦️ Météo</h3><div class="chart sm"><canvas id="cMeteo"></canvas></div></div>
-        <div class="card hud c4"><h3>💥 Engagements & cibles</h3><div id="targets"></div></div>
+        <div class="card hud c4"><h3>💥 Cibles abattues</h3><div id="targets"></div></div>
         <div class="card hud c4"><h3>⚓ Porte-avions & ravitaillement</h3><div id="naval"></div></div>
 
         <div class="card hud c12"><h3>🕰️ Carrière — heures & vols par année <span class="tag a" id="carTot"></span></h3><div class="chart"><canvas id="cYears"></canvas></div></div>
@@ -817,9 +822,9 @@ const BUILTIN = [
   {key:'periode',    label:'Période du vol',                    type:'segment',  builtin:true, show:true},
   {key:'meteo',      label:'Conditions météo',                  type:'select',   builtin:true, show:true},
   {key:'carte',      label:'CARTE',                             type:'select',   builtin:true, show:true},
-  {key:'as',         label:'A/S',                               type:'select',   builtin:true, show:false},
-  {key:'aa',         label:'A/A',                               type:'select',   builtin:true, show:false},
-  {key:'asea',       label:'A/Sea',                             type:'select',   builtin:true, show:false},
+  {key:'aa',         label:'Air / Air — cibles abattues',      type:'kills',    builtin:true, show:false},
+  {key:'as',         label:'Air / Sol — cibles détruites',     type:'kills',    builtin:true, show:false},
+  {key:'asea',       label:'Air / Mer — cibles détruites',     type:'kills',    builtin:true, show:false},
   {key:'objectif',   label:'Objectif atteint (Oui / Non)',      type:'yesno3',   builtin:true, show:false},
   {key:'ravito',     label:'Ravitaillement en vol (Oui / Non)', type:'yesno3',   builtin:true, show:false},
   {key:'typeRavito', label:'TYPE RAVITO',                       type:'select',   builtin:true, show:false},
@@ -837,6 +842,10 @@ const BUILTIN = [
   {key:'resume',     label:'Résumé / Événements',               type:'longtext', builtin:true, show:false},
 ];
 const LIST_TYPES = ['select','segment'];
+const KILL_KEYS=['aa','as','asea'], KILL_LAB={aa:'Air / Air',as:'Air / Sol',asea:'Air / Mer'}, KILL_OLD={as:'A/S',aa:'A/A',asea:'A/Sea'};
+function parseKills(s){ if(!s) return []; return String(s).split(';').map(x=>x.trim()).filter(Boolean).map(x=>{ const m=/^(\d+)\s*[×x]\s*(.+)$/i.exec(x); return m?{t:m[2].trim(),n:+m[1]}:{t:x,n:1}; }); }
+function fmtKills(a){ const m=new Map(); a.forEach(({t,n})=>{ t=(t||'').trim(); n=Math.max(0,Math.round(+n||0)); if(t&&n) m.set(t,(m.get(t)||0)+n); }); return [...m].map(([t,n])=>n>1?`${n}× ${t}`:t).join('; '); }
+const killCount=s=>parseKills(s).reduce((x,k)=>x+k.n,0);
 const BOOL_TYPES = ['yesno','yesno3','checkbox'];
 const EXCEL_EPOCH = Date.UTC(1899,11,30);
 
@@ -860,7 +869,7 @@ async function buildWorkbook(ExcelJS, st, o={}){
   const allSheets = Object.keys(st.years);
   const sheets = (o.sheets || allSheets).slice().sort((a,b)=>b.localeCompare(a,undefined,{numeric:true}));
   const withLists = o.lists !== false;
-  const listCols = cols.filter(c=>LIST_TYPES.includes(c.type));
+  const listCols = cols.filter(c=>LIST_TYPES.includes(c.type)||c.type==='kills');
   const listLetter = {}; listCols.forEach((c,i)=> listLetter[c.key]=colLetter(i));
   const HFILL = {type:'pattern',pattern:'solid',fgColor:{argb:'FF0F2A4A'}};
   const SFILL = {type:'pattern',pattern:'solid',fgColor:{argb:'FFE6F4FA'}};
@@ -1113,7 +1122,7 @@ function load(){
   try{ const raw=localStorage.getItem(LS_KEY); if(raw){ S=JSON.parse(raw); ensureCols(); return; } }catch(e){}
   S=freshState(); ensureCols();
 }
-function ensureCols(){ if(!S||!S.columns) return; S.lists??={}; BUILTIN.forEach((b,i)=>{ if(b.opts&&!(S.lists[b.key]||[]).length) S.lists[b.key]=[...b.opts]; const ex=S.columns.find(c=>c.key===b.key); if(ex){ if(b.blank) ex.blank=true; return; } const prev=BUILTIN.slice(0,i).reverse().map(x=>S.columns.findIndex(c=>c.key===x.key)).find(j=>j>=0); S.columns.splice(prev==null?0:prev+1,0,{...b}); }); }
+function ensureCols(){ if(!S||!S.columns) return; S.lists??={}; BUILTIN.forEach((b,i)=>{ if(b.opts&&!(S.lists[b.key]||[]).length) S.lists[b.key]=[...b.opts]; const ex=S.columns.find(c=>c.key===b.key); if(ex){ if(b.blank) ex.blank=true; if(b.type==='kills'&&ex.type!=='kills'){ ex.type='kills'; if(!ex.label||ex.label===KILL_OLD[b.key]) ex.label=b.label; } return; } const prev=BUILTIN.slice(0,i).reverse().map(x=>S.columns.findIndex(c=>c.key===x.key)).find(j=>j>=0); S.columns.splice(prev==null?0:prev+1,0,{...b}); }); }
 let saveTimer;
 function persist(msg){
   S.savedAt=new Date().toISOString();
@@ -1362,8 +1371,8 @@ function renderDash(){
   mkChart('cMeteo',{type:'polarArea',data:{labels:gW.map(x=>x[0]),datasets:[{data:gW.map(x=>x[1].n),backgroundColor:gW.map((x,i)=>rgba(wc[x[0]]||PALETTE[i],.75)),borderColor:css('--panel'),borderWidth:2}]},options:{maintainAspectRatio:false,animation:{duration:1300,easing:'easeOutBack'},scales:{r:{ticks:{display:false},grid:{color:css('--grid')}}},plugins:{legend:{position:'right'}}}});
 
   // Cibles + naval
-  const tg=(k,lab,c)=>{ const g=group(F,k,()=>1).sort((a,b)=>b[1].n-a[1].n); const s=g.reduce((x,y)=>x+y[1].n,0); return `<div style="margin-bottom:12px"><div class="row" style="margin-bottom:6px"><span class="tag ${c}">${lab}</span><span class="dim" style="font-size:12px">${s} engagement(s)</span></div><div class="chips">${g.map(([x,v])=>`<span class="chip">${esc(x)} <b>${v.n}</b></span>`).join('')||'<span class="dim">—</span>'}</div></div>`; };
-  $('#targets').innerHTML=tg('as','Air / Sol','a')+tg('aa','Air / Air','r')+tg('asea','Air / Mer','c');
+  const tg=(k,lab,c)=>{ const m=new Map(); let fl=0; F.forEach(f=>{ const a=parseKills(f[k]); if(a.length) fl++; a.forEach(({t,n})=>m.set(t,(m.get(t)||0)+n)); }); const g=[...m].sort((a,b)=>b[1]-a[1]); const s=g.reduce((x,y)=>x+y[1],0); return `<div style="margin-bottom:12px"><div class="row" style="margin-bottom:6px"><span class="tag ${c}">${lab}</span><b style="font-family:'JetBrains Mono',monospace;font-size:18px">${s}</b><span class="dim" style="font-size:12px">cible${s>1?'s':''} · ${fl} vol${fl>1?'s':''}</span></div><div class="chips">${g.map(([x,n])=>`<span class="chip">${esc(x)} <b>×${n}</b></span>`).join('')||'<span class="dim">—</span>'}</div></div>`; };
+  $('#targets').innerHTML=tg('aa','✈️ Air / Air','r')+tg('as','🎯 Air / Sol','a')+tg('asea','⚓ Air / Mer','c');
   const gP=group(F,'pa',()=>1), gR=group(F,'typeRavito',()=>1); const pa=F.filter(f=>f.pa).length;
   const cat=F.reduce((s,f)=>s+(+f.catapultages||0),0), app=F.reduce((s,f)=>s+(+f.appontages||0),0);
   const catAll=all.reduce((s,f)=>s+(+f.catapultages||0),0), appAll=all.reduce((s,f)=>s+(+f.appontages||0),0);
@@ -1552,7 +1561,7 @@ const SECTIONS=[
   ['Options de vol','🎛️',['vr','objectif','ravito','typeRavito']],
   ['Catapultage','🚀',['pa','catapultages','catapulte','poussee'],'cat'],
   ['Appontage','⚓',['caseRecovery','appontages','brin','bolters','waveoffs','lso'],'trap'],
-  ['Engagements','💥',['as','aa','asea']],
+  ['Cibles abattues','💥',['aa','as','asea'],'kills'],
   ['Notes','📝',['difficultes','resume']],
 ];
 let editing=null;
@@ -1570,12 +1579,26 @@ function fieldHtml(c,v){
     case 'yesno': case 'checkbox': return `<div class="fld">${lab}<label class="sw"><input type="checkbox" data-k="${k}" data-bool ${v==='OUI'?'checked':''}><i></i><span class="muted">${v==='OUI'?'OUI':'NON'}</span></label></div>`;
     case 'yesno3': return `<div class="fld">${lab}<div class="seg">${[['','—',''],['OUI','OUI','ok'],['NON','NON','no']].map(([val,t,cl])=>`<label><input type="radio" name="r_${k}" data-k="${k}" value="${val}" ${String(v||'')===val?'checked':''}><span class="${cl}">${t}</span></label>`).join('')}</div></div>`;
     case 'segment': { const L=[...(c.blank?['']:[]),...orderedList(k)]; return `<div class="fld${L.length>3?' w2':''}">${lab}<div class="seg">${L.map(o=>`<label><input type="radio" name="r_${k}" data-k="${k}" value="${esc(o)}" ${(v??'')===o?'checked':''}><span class="${o==='NUIT'?'nuit':o==='JOUR'?'jour':''}${k==='brin'&&o==='3'?' b3':''}">${o==='NUIT'?'🌙 ':o==='JOUR'?'☀️ ':''}${o===''?'—':k==='brin'?'Brin '+esc(o)+(o==='3'?' ★':''):esc(o)}</span></label>`).join('')}</div></div>`; }
+    case 'kills': { const rows=parseKills(v); return `<div class="fld wide kills" data-kk="${k}">${lab}<div class="krows">${(rows.length?rows:[]).map(r=>killRow(k,r)).join('')}</div>
+        <div class="row" style="margin-top:8px"><button type="button" class="btn sm" onclick="killAdd('${k}')">＋ Ajouter une cible</button><span class="ktot tag" id="ktot_${k}"></span></div>
+        <input type="hidden" data-k="${k}" value="${esc(v)}"></div>`; }
     case 'select': { const L=orderedList(k); if(v&&!L.includes(v)) L.unshift(v); const U=listUsage(k);
       return `<div class="fld">${lab}<select class="in" data-k="${k}" data-sel><option value="">— choisir —</option>${L.map(o=>`<option value="${esc(o)}" ${o===v?'selected':''}>${esc(optLabel(k,o,U))}</option>`).join('')}<option value="__add">➕ Ajouter une valeur…</option></select></div>`; }
     default: return `<div class="fld">${lab}<input class="in" data-k="${k}" value="${esc(v)}"></div>`;
   }
 }
-function stepNum(b,d){ const i=b.parentElement.querySelector('input'); i.value=Math.max(0,(+i.value||0)+d); i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); }
+function killRow(k,r={t:'',n:1}){ const L=orderedList(k); if(r.t&&!L.includes(r.t)) L.unshift(r.t);
+  return `<div class="krow"><select class="in ksel"><option value="">— type de cible —</option>${L.map(o=>`<option value="${esc(o)}" ${o===r.t?'selected':''}>${esc(o)}</option>`).join('')}<option value="__add">➕ Ajouter une valeur…</option></select>
+    <div class="stepper"><button type="button" class="btn" onclick="stepNum(this,-1)">−</button><input class="in kn" type="number" min="1" step="1" inputmode="numeric" value="${r.n||1}"><button type="button" class="btn" onclick="stepNum(this,1)">＋</button></div>
+    <button type="button" class="btn sm bad" title="Retirer" onclick="this.closest('.krow').remove();killSync('${k}')">✕</button></div>`; }
+function killAdd(k){ const box=$(`#form .kills[data-kk="${k}"] .krows`); box.insertAdjacentHTML('beforeend',killRow(k)); const s=box.lastElementChild.querySelector('select'); s.focus(); killSync(k); }
+function killSync(k){ const w=$(`#form .kills[data-kk="${k}"]`); if(!w) return; const rows=[...w.querySelectorAll('.krow')].map(r=>({t:r.querySelector('.ksel').value,n:+r.querySelector('.kn').value||0})).filter(r=>r.t&&r.t!=='__add');
+  w.querySelector('input[type=hidden]').value=fmtKills(rows); const n=rows.reduce((s,r)=>s+Math.max(0,r.n),0); const tt=$('#ktot_'+k); tt.textContent=n?`Total ${KILL_LAB[k]||''} : ${n} cible${n>1?'s':''}`:'Aucune cible'; tt.className='ktot tag '+(n?'g':'');
+  const all=KILL_KEYS.reduce((s,x)=>s+killCount($(`#form [data-k="${x}"]`)?.value),0); if($('#killTot')) $('#killTot').innerHTML=all?`💥 <b>${all}</b> cible${all>1?'s':''} au total sur ce vol`:'<span class="dim">Ajoutez les cibles abattues avec leur type et leur nombre</span>'; }
+function killInit(){ $$('#form .kills').forEach(w=>{ const k=w.dataset.kk;
+  w.addEventListener('change',async e=>{ const s=e.target.closest('.ksel'); if(s&&s.value==='__add'){ const v=(await promptBox('Nouvelle cible','Ajouter à « '+(col(k)?.label||k)+' »'))?.trim(); if(v){ const L=S.lists[k]??=[]; if(!L.includes(v)) L.push(v); persist(); w.querySelectorAll('.ksel').forEach(x=>{ if(![...x.options].some(o=>o.value===v)) x.add(new Option(v,v),x.options[x.options.length-1]); }); s.value=v; } else s.value=''; } killSync(k); });
+  w.addEventListener('input',()=>killSync(k)); killSync(k); }); }
+function stepNum(b,d){ const i=b.parentElement.querySelector('input'); i.value=Math.max(i.classList.contains('kn')?1:0,(+i.value||0)+d); i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); }
 function renderForm(f){
   editing=f?f.id:null;
   const sh=f?findFlight(f.id).y:null;
@@ -1590,6 +1613,7 @@ function renderForm(f){
     let extra='';
     if(si===0) extra=`<div class="fld"><label class="l">Feuille (année du carnet)</label><select class="in" id="fSheet"><option value="">Auto (année de la date)</option>${sheets().map(y=>`<option ${y===sh?'selected':''}>${y}</option>`).join('')}</select></div>`;
     if(mk==='trap') extra=`<div class="fld wide"><div class="trapinfo" id="trapInfo"></div></div>`;
+    if(mk==='kills') extra=`<div class="fld wide"><div class="trapinfo" id="killTot"></div></div>`;
     if(mk==='cat') extra=`<div class="fld wide"><div class="trapinfo" id="catInfo"></div></div>`;
     h+=`<div class="card fsec"><h3><span class="n">${si+1}</span>${ic} ${t}</h3><div class="fgrid">${cs.map(c=>fieldHtml(c,data[c.key])).join('')}${extra}</div>${mk&&MEMO[mk]?`<details class="memo"><summary>📘 Mémo procédure — ${t.toLowerCase()} (Carrier Operations, VFA-103)</summary>${MEMO[mk]}</details>`:''}</div>`;
   });
@@ -1602,7 +1626,7 @@ function renderForm(f){
   $('#form [data-k="date"]')?.addEventListener('change',()=>{});
   $('#form').addEventListener('change',carrierInfo); $('#form').addEventListener('input',carrierInfo);
   $$('#form input[name="r_periode"]').forEach(r=>r.addEventListener('change',()=>{ const c=$('#form input[name="r_caseRecovery"]:checked'); if(r.checked&&r.value==='NUIT'&&(!c||!c.value)){ const x=$('#form input[name="r_caseRecovery"][value="CASE III"]'); if(x){ x.checked=true; toast('Vol de nuit : CASE III sélectionné automatiquement'); carrierInfo(); } } }));
-  updDur(); carrierInfo();
+  killInit(); updDur(); carrierInfo();
 }
 function carrierInfo(){ if(!$('#trapInfo')) return; const f=readForm(); const tr=+f.appontages||0, bo=+f.bolters||0, wo=+f.waveoffs||0, pas=tr+bo+wo;
   const brin={'1':'posé court','2':'un peu court','3':'★ idéal — crosse au milieu des brins','4':'posé long'}[f.brin];
@@ -1744,7 +1768,7 @@ async function applyImport(force){
     for(const y in res.years){
       const tgt=S.years[y]??=[]; const keys=new Set(tgt.map(f=>f.date+'|'+f.depart+'|'+f.avion));
       res.years[y].forEach(f=>{ const k=f.date+'|'+f.depart+'|'+f.avion; if(mode==='merge'&&keys.has(k)){skipped++;return;} tgt.push({...f,id:uid()}); keys.add(k); added++;
-        S.columns.forEach(c=>{ if(c.type==='select'&&f[c.key]){ const L=S.lists[c.key]??=[]; if(!L.includes(f[c.key])) L.push(f[c.key]); } }); });
+        S.columns.forEach(c=>{ if(c.type==='select'&&f[c.key]){ const L=S.lists[c.key]??=[]; if(!L.includes(f[c.key])) L.push(f[c.key]); } if(c.type==='kills'&&f[c.key]){ const L=S.lists[c.key]??=[]; parseKills(f[c.key]).forEach(({t})=>{ if(!L.includes(t)) L.push(t); }); } }); });
       S.years[y]=sortFlights(tgt);
     }
     toast(`Import : ${added} vol(s) ajouté(s)${skipped?`, ${skipped} doublon(s) ignoré(s)`:''}`);
@@ -1866,7 +1890,7 @@ const TYPE_LABEL={date:'Date',time:'Heure',duration:'Durée (calcul auto)',selec
 const LSORT={used:'Plus utilisé',hours:'Plus d\'heures',manual:'Manuel',alpha:'A → Z'};
 function lsMode(k){ const m=(S.settings.lsort||{})[k]; return m || (['periode','catapulte','poussee','caseRecovery','brin','lso'].includes(k)?'manual':'used'); }
 function lsShow(k){ const s=(S.settings.lshow||{})[k]; return s===undefined ? !['periode','lso'].includes(k) : s; }
-function listUsage(k){ const m={}; allFlights().forEach(f=>{ const v=f[k]; if(!v) return; const o=m[v]??={n:0,min:0,last:''}; o.n++; o.min+=durMin(f)||0; if(f.date>o.last) o.last=f.date; }); return m; }
+function listUsage(k){ const m={}; const isK=col(k)?.type==='kills'; allFlights().forEach(f=>{ const v=f[k]; if(!v) return; (isK?parseKills(v):[{t:v,n:1}]).forEach(({t,n})=>{ const o=m[t]??={n:0,min:0,last:'',k:0}; o.n++; o.k+=n; o.min+=durMin(f)||0; if(f.date>o.last) o.last=f.date; }); }); return m; }
 function orderVals(k,vals,mode){ mode=mode||lsMode(k); const u=listUsage(k), idx=new Map(vals.map((v,i)=>[v,i])); const A=[...vals]; const st=v=>String(v).replace(/^\*\s*/,'');
   if(mode==='used') A.sort((a,b)=>(u[b]?.n||0)-(u[a]?.n||0)||(u[b]?.min||0)-(u[a]?.min||0)||idx.get(a)-idx.get(b));
   else if(mode==='hours') A.sort((a,b)=>(u[b]?.min||0)-(u[a]?.min||0)||(u[b]?.n||0)-(u[a]?.n||0)||idx.get(a)-idx.get(b));
@@ -1889,7 +1913,7 @@ function renderParams(){
       <td>${c.type==='duration'?'':`<label class="cb"><input type="checkbox" ${c.req?'checked':''} ${['date','avion'].includes(c.key)?'disabled':''} onchange="setCol('${c.key}','req',this.checked)"></label>`}</td>
       <td class="row" style="flex-wrap:nowrap">${c.builtin?'<span class="tag">d\'origine</span>':`<button class="btn sm" ${i<=BUILTIN.length?'disabled':''} onclick="moveCol('${c.key}',-1)">↑</button><button class="btn sm" ${i===S.columns.length-1?'disabled':''} onclick="moveCol('${c.key}',1)">↓</button><button class="btn sm bad" onclick="delCol('${c.key}')">🗑</button>`}</td></tr>`).join('');
   // listes
-  const lc=colsOf(['select','segment']); if(!curList||!lc.some(c=>c.key===curList)) curList=lc[0]?.key;
+  const lc=colsOf(['select','segment','kills']); if(!curList||!lc.some(c=>c.key===curList)) curList=lc[0]?.key;
   const usage=k=>{ const m={}; allFlights().forEach(f=>{ if(f[k]) m[f[k]]=(m[f[k]]||0)+1; }); return m; };
   $('#lstKeys').innerHTML=lc.map(c=>`<button class="${c.key===curList?'on':''}" onclick="curList='${c.key}';renderParams()"><span>${esc(c.label)}</span><span class="tag">${(S.lists[c.key]||[]).length}</span></button>`).join('');
   const L=S.lists[curList]||[]; const U=listUsage(curList); const mode=lsMode(curList); const O=orderVals(curList,L,mode); const mx=Math.max(1,...Object.values(U).map(o=>mode==='hours'?o.min:o.n));
