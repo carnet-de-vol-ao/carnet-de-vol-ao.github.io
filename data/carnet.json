@@ -4529,6 +4529,37 @@
   ],
   "2026": [
    {
+    "id": "zguzh7jnpyo0",
+    "date": "2026-12-30",
+    "avion": "F-14 Tomcat",
+    "mission": "CAP (Combat Air Patrol)",
+    "carte": "GOLFE PERSIQUE",
+    "depart": "21:14",
+    "arrivee": "23:52",
+    "periode": "JOUR",
+    "meteo": "NUAGEUX",
+    "vr": "OUI",
+    "objectif": "OUI",
+    "ravito": "OUI",
+    "typeRavito": "S-3B",
+    "pa": "USS Theodore Roosevelt (CVN-71) – USA",
+    "catapultages": "4",
+    "catapulte": "Cat 1",
+    "poussee": "MAX",
+    "caseRecovery": "CASE I",
+    "appontages": "5",
+    "brin": "3",
+    "bolters": "",
+    "waveoffs": "",
+    "lso": "",
+    "aa": "6× MIRAGE F1",
+    "as": "",
+    "asea": "",
+    "difficultes": "",
+    "resume": "",
+    "_u": 1798586092224
+   },
+   {
     "id": "06q4walr0v90",
     "date": "2026-12-28",
     "avion": "F-14 Tomcat",
@@ -8465,6 +8496,6 @@
    "avion": "used"
   }
  },
- "savedAt": "2026-12-28T11:10:03.254Z",
+ "savedAt": "2026-12-29T23:14:52.224Z",
  "deleted": {}
 }
